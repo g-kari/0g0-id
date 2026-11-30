@@ -1,12 +1,29 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
-  "extends": ["config:recommended"],
+  "extends": [
+    "config:recommended"
+  ],
   "platformAutomerge": true,
   "packageRules": [
     {
-      "matchUpdateTypes": ["minor", "patch"],
+      "matchUpdateTypes": [
+        "minor",
+        "patch"
+      ],
       "matchCurrentVersion": "!/^0/",
       "automerge": true
+    },
+    {
+      "description": "Require manual review for coupled Cloudflare and Vite+ toolchains",
+      "matchPackageNames": [
+        "@cloudflare/vite-plugin",
+        "wrangler",
+        "miniflare",
+        "vite-plus",
+        "vite",
+        "@voidzero-dev/vite-plus-core"
+      ],
+      "automerge": false
     }
   ],
   "minimumReleaseAge": "3 days"
