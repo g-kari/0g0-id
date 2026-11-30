@@ -477,7 +477,8 @@ try {
         assert.equal(await scrollRegion.evaluate((el) => el === document.activeElement), true);
       }
       await page.locator(".page-title").click();
-      await page.evaluate(() => window.scrollTo(0, 0));
+      // Screenshot framing is not testing the app's smooth-scroll animation.
+      await page.evaluate(() => window.scrollTo({ left: 0, top: 0, behavior: "instant" }));
       await page.waitForFunction(() => window.scrollX === 0 && window.scrollY === 0);
       await page.screenshot({
         path: path.join(
