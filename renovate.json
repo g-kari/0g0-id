@@ -7,6 +7,18 @@
       "matchUpdateTypes": ["minor", "patch"],
       "matchCurrentVersion": "!/^0/",
       "automerge": true
+    },
+    {
+      "description": "Require manual review for coupled Cloudflare and Vite+ toolchains",
+      "matchPackageNames": [
+        "@cloudflare/vite-plugin",
+        "wrangler",
+        "miniflare",
+        "vite-plus",
+        "vite",
+        "@voidzero-dev/vite-plus-core"
+      ],
+      "automerge": false
     }
   ],
   "minimumReleaseAge": "3 days"
