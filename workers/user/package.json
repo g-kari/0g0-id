@@ -16,13 +16,13 @@
     "hono": "4.13.23"
   },
   "devDependencies": {
-    "@cloudflare/vite-plugin": "1.69.1",
+    "@cloudflare/vite-plugin": "1.70.2",
     "@cloudflare/workers-types": "5.20261128.1",
     "@types/node": "^26.6.6",
     "happy-dom": "^21.0.4",
     "tsx": "^4.23.15",
     "typescript": "^7.0.2",
     "vite-plus": "1.8.0",
-    "wrangler": "4.161.0"
+    "wrangler": "4.169.0"
   }
 }
