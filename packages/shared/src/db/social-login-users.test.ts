@@ -1,5 +1,6 @@
 /// <reference types="node" />
 import { readFileSync, readdirSync } from "node:fs";
+import { URL as NodeURL, fileURLToPath } from "node:url";
 import { DatabaseSync, type SQLInputValue } from "node:sqlite";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import {
@@ -34,15 +35,17 @@ describe("social login users (real SQLite)", () => {
   const secondId = "22222222-2222-4222-8222-222222222222";
   beforeEach(() => {
     sqlite = new DatabaseSync(":memory:");
-    const dir = new URL("../../../../migrations/", import.meta.url);
-    for (const file of readdirSync(dir)
+    const dir = new NodeURL("../../../../migrations/", import.meta.url);
+    for (const file of readdirSync(fileURLToPath(dir))
       .filter((f) => f.endsWith(".sql"))
       .sort()) {
-      sqlite.exec(readFileSync(new URL(file, dir), "utf8"));
+      sqlite.exec(readFileSync(fileURLToPath(new NodeURL(file, dir)), "utf8"));
     }
     sqlite.exec(
       readFileSync(
-        new URL("../../../../docs/proposals/social-login-schema.sql", import.meta.url),
+        fileURLToPath(
+          new NodeURL("../../../../docs/proposals/social-login-schema.sql", import.meta.url),
+        ),
         "utf8",
       ),
     );

@@ -564,7 +564,7 @@ async function finishDevChild(worker: string): Promise<never> {
         ),
     ),
   );
-  process.disconnect();
+  process.disconnect?.();
   process.exit(0);
 }
 /** Transport-only controls; never start a Vite server or mock an app response. */
@@ -613,7 +613,7 @@ async function runProcessProbe(): Promise<void> {
     process.send?.({ type: "ready", worker });
   });
   if (omitAcknowledgement || process.exitCode) {
-    if (process.connected) process.disconnect();
+    if (process.connected) process.disconnect?.();
     return;
   }
   await finishDevChild(worker);
@@ -742,7 +742,7 @@ async function runViteChild(): Promise<void> {
     await new Promise<void>((resolve, reject) =>
       process.send?.({ type: "ready", worker }, (error) => (error ? reject(error) : resolve())),
     );
-    process.disconnect();
+    process.disconnect?.();
     return;
   }
   let server: ViteDevServer | undefined;
@@ -1733,6 +1733,6 @@ void (processProbe ? runProcessProbe() : childModeIndex >= 0 ? runViteChild() : 
   (error) => {
     console.error("[app-smoke] FAILED", error);
     process.exitCode = 1;
-    if ((childModeIndex >= 0 || processProbe) && process.connected) process.disconnect();
+    if ((childModeIndex >= 0 || processProbe) && process.connected) process.disconnect?.();
   },
 );

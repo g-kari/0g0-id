@@ -1,5 +1,6 @@
 /// <reference types="node" />
 import { readFileSync, readdirSync } from "node:fs";
+import { URL as NodeURL, fileURLToPath } from "node:url";
 import { DatabaseSync, type SQLInputValue } from "node:sqlite";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import {
@@ -31,7 +32,7 @@ function d1Adapter(sqlite: DatabaseSync): D1Database {
 }
 
 const proposal = readFileSync(
-  new URL("../../../../docs/proposals/social-login-schema.sql", import.meta.url),
+  fileURLToPath(new NodeURL("../../../../docs/proposals/social-login-schema.sql", import.meta.url)),
   "utf8",
 );
 const binding = {
@@ -290,11 +291,11 @@ describe("social login storage (real SQLite)", () => {
 it("proposal preserves populated real migration schema and existing provider identities", () => {
   const sqlite = new DatabaseSync(":memory:");
   try {
-    const dir = new URL("../../../../migrations/", import.meta.url);
-    for (const file of readdirSync(dir)
+    const dir = new NodeURL("../../../../migrations/", import.meta.url);
+    for (const file of readdirSync(fileURLToPath(dir))
       .filter((f) => f.endsWith(".sql"))
       .sort()) {
-      sqlite.exec(readFileSync(new URL(file, dir), "utf8"));
+      sqlite.exec(readFileSync(fileURLToPath(new NodeURL(file, dir)), "utf8"));
     }
     sqlite.exec(`INSERT INTO users (id, google_sub, email, name, line_sub, twitch_sub, github_sub, x_sub)
       VALUES ('existing', 'google-id', 'existing@example.com', 'Existing', 'line-id', 'twitch-id', 'github-id', 'x-id');`);
