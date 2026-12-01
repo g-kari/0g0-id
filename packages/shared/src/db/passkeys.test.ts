@@ -1,5 +1,6 @@
 /// <reference types="node" />
 import { readFileSync } from "node:fs";
+import { URL as NodeURL, fileURLToPath } from "node:url";
 import { DatabaseSync, type SQLInputValue } from "node:sqlite";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import {
@@ -95,7 +96,9 @@ describe("passkey storage (SQLite)", () => {
         ('unverified-user', 0, NULL), ('banned-user', 1, '2026-11-01');`);
     sqlite.exec(
       readFileSync(
-        new URL("../../../../docs/proposals/passkey-schema.sql", import.meta.url),
+        fileURLToPath(
+          new NodeURL("../../../../docs/proposals/passkey-schema.sql", import.meta.url),
+        ),
         "utf8",
       ),
     );
