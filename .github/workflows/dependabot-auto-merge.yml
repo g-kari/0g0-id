@@ -2,7 +2,7 @@ name: Dependabot auto-merge
 
 # Dependabot が作成した PR のうち、patch / minor バージョンアップを
 # CI 通過後に自動的に auto-merge する。
-# major バージョンは破壊的変更の可能性があるため人手レビューを必須とする。
+# major バージョンと、下記の組み合わせを検証するツールチェーンは自動マージ対象外。
 #
 # 前提:
 #   - リポジトリ設定で Allow auto-merge が有効化
@@ -33,8 +33,23 @@ jobs:
         with:
           github-token: "${{ secrets.GITHUB_TOKEN }}"
 
+      - name: Identify updates that require manual toolchain review
+        id: toolchain-review
+        env:
+          DEPENDENCY_NAMES: ${{ steps.metadata.outputs.dependency-names }}
+        run: |
+          node <<'NODE' >> "$GITHUB_OUTPUT"
+          const names = (process.env.DEPENDENCY_NAMES ?? "").split(",").map((name) => name.trim());
+          const manual = new Set(["@cloudflare/vite-plugin","wrangler","miniflare","vite-plus","vite","@voidzero-dev/vite-plus-core"]);
+          const eligible = names.every((name) => name !== "" && !manual.has(name));
+          console.log(`eligible=${eligible}`);
+          NODE
+
       - name: patch / minor は auto-merge 有効化
-        if: steps.metadata.outputs.update-type == 'version-update:semver-patch' || steps.metadata.outputs.update-type == 'version-update:semver-minor'
+        if: >-
+          steps.toolchain-review.outputs.eligible == 'true' &&
+          (steps.metadata.outputs.update-type == 'version-update:semver-patch' ||
+           steps.metadata.outputs.update-type == 'version-update:semver-minor')
         run: gh pr merge --auto --squash "$PR_URL"
         env:
           PR_URL: ${{ github.event.pull_request.html_url }}
