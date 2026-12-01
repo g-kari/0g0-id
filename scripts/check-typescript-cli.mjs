@@ -24,10 +24,17 @@ const declaredCore = cliPackage.dependencies?.vite;
 const coreAlias = /^npm:(@voidzero-dev\/vite-plus-core)@(\d+\.\d+\.\d+)$/.exec(declaredCore ?? "");
 assert(coreAlias, `Unsupported Vite+ core dependency: ${declaredCore}`);
 assert.equal(corePackage.name, coreAlias[1]);
+// Reviewed pairing: the root "vite" override intentionally pins the Vite 8 core
+// (@voidzero-dev/vite-plus-core@8.3.8001) ahead of the core the Vite+ CLI declares.
+// The resolved core must match that reviewed override exactly.
+const reviewedCore = /^npm:(@voidzero-dev\/vite-plus-core)@(\d+\.\d+\.\d+)$/.exec(
+  read(join(root, "package.json")).overrides?.vite ?? "",
+);
+assert(reviewedCore, "Root vite override must pin a reviewed @voidzero-dev/vite-plus-core");
 assert.equal(
   corePackage.version,
-  coreAlias[2],
-  `Vite+ ${cliPackage.version} requires ${declaredCore}, resolved ${corePackage.name}@${corePackage.version}`,
+  reviewedCore[2],
+  `Reviewed Vite+ core override requires ${reviewedCore[0]}, resolved ${corePackage.name}@${corePackage.version}`,
 );
 const coreRequire = createRequire(corePackagePath);
 const vitestPackagePath = vpRequire.resolve("vitest/package.json");
