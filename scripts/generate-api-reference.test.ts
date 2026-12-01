@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import { spawnSync } from "node:child_process";
+import { URL as NodeURL, fileURLToPath } from "node:url";
 import {
   lstatSync,
   mkdirSync,
@@ -83,7 +84,7 @@ describe("offline API reference generator", () => {
 
   it("preserves identifiers and actual PKCE characters after Markdown formatting", (): void => {
     const document = readFileSync(
-      new URL("../docs/standard-protocol-contracts.md", import.meta.url),
+      fileURLToPath(new NodeURL("../docs/standard-protocol-contracts.md", import.meta.url)),
       "utf8",
     );
     const verifier =

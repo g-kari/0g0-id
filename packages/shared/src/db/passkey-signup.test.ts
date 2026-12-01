@@ -1,5 +1,6 @@
 /// <reference types="node" />
 import { readFileSync } from "node:fs";
+import { URL as NodeURL, fileURLToPath } from "node:url";
 import { DatabaseSync, type SQLInputValue } from "node:sqlite";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import {
@@ -65,7 +66,9 @@ describe("atomic pending email/passkey signup (SQLite)", () => {
       INSERT INTO users VALUES ('existing','existing@example.test',1,'Fixture','user',NULL);`);
     sqlite.exec(
       readFileSync(
-        new URL("../../../../docs/proposals/passkey-schema.sql", import.meta.url),
+        fileURLToPath(
+          new NodeURL("../../../../docs/proposals/passkey-schema.sql", import.meta.url),
+        ),
         "utf8",
       ),
     );
