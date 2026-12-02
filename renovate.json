@@ -9,6 +9,12 @@
       "automerge": true
     },
     {
+      "description": "Keep TypeScript on 6.x for the root and frontend workspaces (compiler API compatibility with Vite+ core; TS7 ships no stable compiler API). The isolated TS7 workspace is out of scope.",
+      "matchPackageNames": ["typescript"],
+      "matchFileNames": ["package.json", "workers/*/frontend/package.json"],
+      "allowedVersions": "<7"
+    },
+    {
       "description": "Require manual review for coupled Cloudflare and Vite+ toolchains",
       "matchPackageNames": [
         "@cloudflare/vite-plugin",

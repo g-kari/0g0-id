@@ -11,6 +11,12 @@ updates:
     cooldown:
       default-days: 3
     open-pull-requests-limit: 10
+    ignore:
+      # TypeScript はルートと Vite+ core のコンパイラAPI互換のため 6.x に固定する。
+      # TS7 は安定コンパイラAPIを公開していないため、メジャー更新は提案しない
+      # （ワークスペース隔離側の 7.x 内 minor/patch 更新は対象外）。
+      - dependency-name: "typescript"
+        update-types: ["version-update:semver-major"]
     commit-message:
       prefix: "依存関係更新"
       include: "scope"
