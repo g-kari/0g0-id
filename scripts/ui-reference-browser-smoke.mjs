@@ -482,18 +482,20 @@ try {
       try {
         await page.waitForFunction(() => window.scrollX === 0 && window.scrollY === 0);
       } catch (error) {
-        const state = await page.evaluate(() => {
-          const scroller = document.scrollingElement;
-          return {
-            x: window.scrollX,
-            y: window.scrollY,
-            scrollTop: scroller?.scrollTop,
-            scrollHeight: scroller?.scrollHeight,
-            clientHeight: scroller?.clientHeight,
-            focusedTag: document.activeElement?.tagName,
-            rootScrollBehavior: getComputedStyle(document.documentElement).scrollBehavior,
-          };
-        }).catch(() => null);
+        const state = await page
+          .evaluate(() => {
+            const scroller = document.scrollingElement;
+            return {
+              x: window.scrollX,
+              y: window.scrollY,
+              scrollTop: scroller?.scrollTop,
+              scrollHeight: scroller?.scrollHeight,
+              clientHeight: scroller?.clientHeight,
+              focusedTag: document.activeElement?.tagName,
+              rootScrollBehavior: getComputedStyle(document.documentElement).scrollBehavior,
+            };
+          })
+          .catch(() => null);
         report.scrollResetFailure = { route: route.path, viewport, state };
         throw error;
       }
