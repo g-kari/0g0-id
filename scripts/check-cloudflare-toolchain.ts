@@ -20,9 +20,9 @@ export function checkCloudflareToolchain(repository: string): void {
   const seen = new Set<string>();
   for (const worker of ["id", "user", "admin", "mcp"]) {
     const requireWorker = createRequire(path.join(repository, "workers", worker, "package.json"));
-    for (const [name, version, miniflareVersion] of [
-      ["@cloudflare/vite-plugin", "1.69.1", "5.20261110.0-beta"],
-      ["wrangler", "4.161.0", "5.20261110.2-beta"],
+    for (const [name, version, miniflareVersion, bundledUndici] of [
+      ["@cloudflare/vite-plugin", "1.70.2", "5.20261123.1-beta", ["7.30.2", "7.30.1"]],
+      ["wrangler", "4.169.0", "5.20261127.0-beta", []],
     ] as const) {
       // The plugin exposes an import-only entry, so require.resolve(name) cannot
       // resolve it. Locate its manifest in this worker's Node search path instead.
@@ -54,7 +54,7 @@ export function checkCloudflareToolchain(repository: string): void {
         const nestedWranglerManifest = JSON.parse(
           readFileSync(requireParent.resolve("wrangler/package.json"), "utf8"),
         ) as { version: string };
-        assert.equal(nestedWranglerManifest.version, "4.160.0", "Plugin nested Wrangler changed");
+        assert.equal(nestedWranglerManifest.version, "4.168.0", "Plugin nested Wrangler changed");
         const nestedWranglerEntry = realpathSync(requireParent.resolve("wrangler"));
         const nestedWranglerBundle = readFileSync(nestedWranglerEntry, "utf8");
         const nestedUndici = [
@@ -62,15 +62,17 @@ export function checkCloudflareToolchain(repository: string): void {
             [...nestedWranglerBundle.matchAll(/undici@(\d+\.\d+\.\d+)/g)].map((m) => m[1]),
           ),
         ];
-        assert.deepEqual(nestedUndici, ["7.30.1"], "Plugin nested Wrangler bundle changed");
+        assert.deepEqual(nestedUndici, [], "Plugin nested Wrangler bundle changed");
       }
       const bundle = readFileSync(entry, "utf8");
       const bundled = [
         ...new Set([...bundle.matchAll(/undici@(\d+\.\d+\.\d+)/g)].map((m) => m[1])),
       ];
-      assert.deepEqual(bundled, ["7.30.1"], `${name} bundle changed: redo source review`);
+      assert.deepEqual(bundled, bundledUndici, `${name} bundle changed: redo source review`);
       console.log(
-        `[cloudflare-inventory] ${name}@${version}: bundled Undici ${bundled.join(", ")} remains version-affected`,
+        bundled.length > 0
+          ? `[cloudflare-inventory] ${name}@${version}: bundled Undici ${bundled.join(", ")} remains version-affected`
+          : `[cloudflare-inventory] ${name}@${version}: no bundled Undici markers; Undici is an external dependency`,
       );
       const miniflare = realpathSync(requireParent.resolve("miniflare"));
       if (name === "@cloudflare/vite-plugin") {
