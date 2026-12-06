@@ -17,7 +17,7 @@
     "jose": "^6.2.18"
   },
   "devDependencies": {
-    "@cloudflare/workers-types": "5.20261201.1",
+    "@cloudflare/workers-types": "5.20261202.1",
     "typescript": "^7.0.2",
     "vite-plus": "1.8.0"
   }
