@@ -40,6 +40,27 @@ export function checkCloudflareToolchain(repository: string): void {
           ? path.join(path.dirname(pluginManifest), "dist/index.mjs")
           : requireWorker.resolve(name),
       );
+      const requireEntry = createRequire(entry);
+      const miniflareEntry = realpathSync(requireEntry.resolve("miniflare"));
+      const recordPath = (role: string, launcher: string, miniflare: string): void => {
+        const localPath = (filename: string): string => {
+          const relative = path.relative(repository, filename);
+          if (relative === ".." || relative.startsWith(`..${path.sep}`) || path.isAbsolute(relative)) {
+            return "<outside-workspace>";
+          }
+          return relative.split(path.sep).join("/");
+        };
+        console.log(
+          `[cloudflare-path] ${worker} ${role} ${localPath(launcher)} -> ${localPath(miniflare)}`,
+        );
+      };
+      if (name === "@cloudflare/vite-plugin") {
+        const nested = realpathSync(requireEntry.resolve("wrangler"));
+        recordPath("plugin", entry, miniflareEntry);
+        recordPath("plugin-wrangler", nested, realpathSync(createRequire(nested).resolve("miniflare")));
+      } else {
+        recordPath("direct-wrangler", entry, miniflareEntry);
+      }
       if (seen.has(entry)) continue;
       seen.add(entry);
       const requireParent = createRequire(entry);
