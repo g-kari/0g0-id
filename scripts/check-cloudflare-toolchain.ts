@@ -15,6 +15,16 @@ export function assertCloudflareStartup(): void {
   assert.ok(validExecArgv, "Undeclared Node startup arguments");
 }
 
+// Keep explicit inventory paths useful within the repo, without exposing
+// absolute paths or the names of packages resolved outside the workspace.
+function diagnosticPath(repository: string, filename: string): string {
+  const relative = path.relative(repository, filename);
+  if (relative === ".." || relative.startsWith(`..${path.sep}`) || path.isAbsolute(relative)) {
+    return "<outside-workspace>";
+  }
+  return relative.split(path.sep).join("/");
+}
+
 export function checkCloudflareToolchain(repository: string): void {
   assertCloudflareStartup();
   const seen = new Set<string>();
@@ -43,19 +53,8 @@ export function checkCloudflareToolchain(repository: string): void {
       const requireEntry = createRequire(entry);
       const miniflareEntry = realpathSync(requireEntry.resolve("miniflare"));
       const recordPath = (role: string, launcher: string, miniflare: string): void => {
-        const localPath = (filename: string): string => {
-          const relative = path.relative(repository, filename);
-          if (
-            relative === ".." ||
-            relative.startsWith(`..${path.sep}`) ||
-            path.isAbsolute(relative)
-          ) {
-            return "<outside-workspace>";
-          }
-          return relative.split(path.sep).join("/");
-        };
         console.log(
-          `[cloudflare-path] ${worker} ${role} ${localPath(launcher)} -> ${localPath(miniflare)}`,
+          `[cloudflare-path] ${worker} ${role} ${diagnosticPath(repository, launcher)} -> ${diagnosticPath(repository, miniflare)}`,
         );
       };
       if (name === "@cloudflare/vite-plugin") {
@@ -124,7 +123,11 @@ export function checkCloudflareToolchain(repository: string): void {
       );
       const undiciManifest = realpathSync(requireMiniflare.resolve("undici/package.json"));
       const undici = JSON.parse(readFileSync(undiciManifest, "utf8")) as { version: string };
-      assert.equal(undici.version, "7.30.2", `Unpatched external Undici at ${undiciManifest}`);
+      assert.equal(
+        undici.version,
+        "7.30.2",
+        `Unpatched external Undici at ${diagnosticPath(repository, undiciManifest)}`,
+      );
       // The synchronous worker uses createRequire(workerData.filename), where
       // its host passes __filename. Check that exact reviewed mechanism remains.
       const source = readFileSync(miniflare, "utf8");
@@ -132,7 +135,7 @@ export function checkCloudflareToolchain(repository: string): void {
       assert.ok(source.includes('const { Pool, fetch } = actualRequire("undici");'));
       assert.ok(source.includes("filename: __filename"));
       console.log(
-        `[cloudflare-inventory] ${miniflare}: external and synchronous-worker resolver -> ${undiciManifest} (${undici.version})`,
+        `[cloudflare-inventory] ${diagnosticPath(repository, miniflare)}: external and synchronous-worker resolver -> ${diagnosticPath(repository, undiciManifest)} (${undici.version})`,
       );
     }
   }
