@@ -45,7 +45,11 @@ export function checkCloudflareToolchain(repository: string): void {
       const recordPath = (role: string, launcher: string, miniflare: string): void => {
         const localPath = (filename: string): string => {
           const relative = path.relative(repository, filename);
-          if (relative === ".." || relative.startsWith(`..${path.sep}`) || path.isAbsolute(relative)) {
+          if (
+            relative === ".." ||
+            relative.startsWith(`..${path.sep}`) ||
+            path.isAbsolute(relative)
+          ) {
             return "<outside-workspace>";
           }
           return relative.split(path.sep).join("/");
@@ -57,7 +61,11 @@ export function checkCloudflareToolchain(repository: string): void {
       if (name === "@cloudflare/vite-plugin") {
         const nested = realpathSync(requireEntry.resolve("wrangler"));
         recordPath("plugin", entry, miniflareEntry);
-        recordPath("plugin-wrangler", nested, realpathSync(createRequire(nested).resolve("miniflare")));
+        recordPath(
+          "plugin-wrangler",
+          nested,
+          realpathSync(createRequire(nested).resolve("miniflare")),
+        );
       } else {
         recordPath("direct-wrangler", entry, miniflareEntry);
       }
