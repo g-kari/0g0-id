@@ -13,7 +13,7 @@
   },
   "dependencies": {
     "@0g0-id/shared": "*",
-    "hono": "4.13.24"
+    "hono": "5.0.0"
   },
   "devDependencies": {
     "@cloudflare/vite-plugin": "1.70.2",
