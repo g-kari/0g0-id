@@ -96,6 +96,16 @@ function auditTimestamp(value: unknown): string {
     return "";
   // SQLite datetime('now') is UTC but has no suffix. Never interpret it as the viewer's local time.
   const normalized = value.replace(" ", "T");
+  // Date.parse normalizes some invalid calendar dates and 24:00 into another day.
+  // Check the recorded calendar day independently of its offset before displaying it.
+  const datePart = normalized.slice(0, 10);
+  const calendarDay = new Date(`${datePart}T00:00:00Z`);
+  if (
+    Number.isNaN(calendarDay.getTime()) ||
+    calendarDay.toISOString().slice(0, 10) !== datePart ||
+    normalized.slice(11, 13) === "24"
+  )
+    return "";
   const zoned = /(?:Z|[+-]\d{2}:\d{2})$/.test(normalized) ? normalized : `${normalized}Z`;
   return Number.isNaN(Date.parse(zoned)) ? "" : zoned;
 }
