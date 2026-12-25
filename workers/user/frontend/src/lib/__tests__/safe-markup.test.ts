@@ -31,11 +31,11 @@ describe("renderProfileAvatarHtml", () => {
 
   it("renders complete grapheme initials and falls back for blank names", () => {
     const named = mount(
-      renderProfileAvatarHtml({ name: "👩‍💻　山田", email: "ada@example.com", picture: null }),
+      renderProfileAvatarHtml({ name: "👩‍💻\u3000山田", email: "ada@example.com", picture: null }),
     );
     expect(named.textContent).toBe("👩‍💻山");
     const blank = mount(
-      renderProfileAvatarHtml({ name: "　 ", email: "ada@example.com", picture: null }),
+      renderProfileAvatarHtml({ name: "\u3000 ", email: "ada@example.com", picture: null }),
     );
     expect(blank.textContent).toBe("A");
   });
