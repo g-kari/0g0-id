@@ -29,6 +29,17 @@ describe("renderProfileAvatarHtml", () => {
     expect(root.querySelector("img")).toBeNull();
   });
 
+  it("renders complete grapheme initials and falls back for blank names", () => {
+    const named = mount(
+      renderProfileAvatarHtml({ name: "👩‍💻\u3000山田", email: "ada@example.com", picture: null }),
+    );
+    expect(named.textContent).toBe("👩‍💻山");
+    const blank = mount(
+      renderProfileAvatarHtml({ name: "\u3000 ", email: "ada@example.com", picture: null }),
+    );
+    expect(blank.textContent).toBe("A");
+  });
+
   it("does not interpret a stored name as HTML when building initials", () => {
     const html = renderProfileAvatarHtml({ name: MARKUP, email: "ada@example.com", picture: null });
     const root = mount(html);

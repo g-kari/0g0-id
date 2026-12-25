@@ -27,13 +27,19 @@ export function formatUnixSec(sec: number): string {
 }
 
 export function getInitials(name: string | null | undefined, email: string): string {
-  if (name) {
-    return name
-      .split(" ")
-      .map((w) => w[0])
-      .join("")
-      .toUpperCase()
-      .slice(0, 2);
-  }
-  return email?.[0]?.toUpperCase() ?? "?";
+  const segmenter =
+    typeof Intl.Segmenter === "function"
+      ? new Intl.Segmenter(undefined, { granularity: "grapheme" })
+      : null;
+  // Legacy browsers still keep complete code points rather than UTF-16 halves.
+  const graphemes = (value: string): string[] =>
+    segmenter ? Array.from(segmenter.segment(value), ({ segment }) => segment) : Array.from(value);
+
+  const words = name?.trim().split(/\s+/u).filter(Boolean) ?? [];
+  const initials = words
+    .slice(0, 2)
+    .map((word) => graphemes(word)[0] ?? "")
+    .join("");
+  const value = (initials || graphemes(email ?? "")[0] || "?").toUpperCase();
+  return graphemes(value).slice(0, 2).join("");
 }
