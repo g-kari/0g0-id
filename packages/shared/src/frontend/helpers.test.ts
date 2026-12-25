@@ -74,6 +74,30 @@ describe("getInitials", () => {
     expect(getInitials("", "john@example.com")).toBe("J");
   });
 
+  it("全角スペースや前後の空白は単語の区切りとして扱う", () => {
+    expect(getInitials("  山田　太郎  ", "y@example.com")).toBe("山太");
+  });
+
+  it("空白だけの名前なら email へフォールバックする", () => {
+    expect(getInitials(" 　\t", "ada@example.com")).toBe("A");
+  });
+
+  it("サロゲートペアや絵文字の修飾子を分割しない", () => {
+    expect(getInitials("👍🏽 山田", "x@example.com")).toBe("👍🏽山");
+  });
+
+  it("ZWJ で結合された絵文字を分割しない", () => {
+    expect(getInitials("👩‍💻 Ada", "x@example.com")).toBe("👩‍💻A");
+  });
+
+  it("結合文字を保持し、書記素で最大2文字にする", () => {
+    expect(getInitials("émile 山田 Doe", "x@example.com")).toBe("É山");
+  });
+
+  it("email の先頭が補助平面の文字でも分割しない", () => {
+    expect(getInitials(null, "𠮷@example.com")).toBe("𠮷");
+  });
+
   it("email も空の場合は ? を返す", () => {
     expect(getInitials(null, "")).toBe("?");
   });
