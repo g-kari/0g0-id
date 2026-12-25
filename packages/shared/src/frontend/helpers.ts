@@ -33,9 +33,7 @@ export function getInitials(name: string | null | undefined, email: string): str
       : null;
   // Legacy browsers still keep complete code points rather than UTF-16 halves.
   const graphemes = (value: string): string[] =>
-    segmenter
-      ? Array.from(segmenter.segment(value), ({ segment }) => segment)
-      : Array.from(value);
+    segmenter ? Array.from(segmenter.segment(value), ({ segment }) => segment) : Array.from(value);
 
   const words = name?.trim().split(/\s+/u).filter(Boolean) ?? [];
   const initials = words
