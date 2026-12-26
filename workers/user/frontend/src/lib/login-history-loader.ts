@@ -29,17 +29,26 @@ export function createLoginHistoryLoader<T>(
   let hasMore = true;
   let failedReset: boolean | undefined;
   let requestedProvider: string | undefined;
+  let stopFocusTracking: (() => void) | undefined;
+  const ownerDocument = options.retryButton.ownerDocument;
+  const ownerWindow = ownerDocument.defaultView;
 
   async function loadPage(reset: boolean, isRetry = false, supersede = false): Promise<void> {
     if (pending && !supersede) return;
     if (!reset && !hasMore) return;
-    const restoreFocus = isRetry || (!reset && document.activeElement === options.loadMoreButton);
+    stopFocusTracking?.();
+    let restoreFocus =
+      isRetry || (!reset && ownerDocument.activeElement === options.loadMoreButton);
     const id = ++requestId;
     activeRequest?.abort();
     const request = new AbortController();
     activeRequest = request;
     pending = true;
     failedReset = undefined;
+    // Disabling or hiding the focused control can blur it differently by
+    // browser. Explicitly blur before observing deliberate focus movement.
+    if (ownerDocument.activeElement === options.retryButton) options.retryButton.blur();
+    else if (ownerDocument.activeElement === options.loadMoreButton) options.loadMoreButton.blur();
     options.retryButton.disabled = true;
     options.loadMoreButton.disabled = true;
     options.loadMoreButton.textContent = "読み込み中...";
@@ -59,6 +68,29 @@ export function createLoginHistoryLoader<T>(
       options.loading.style.display = "";
     } else {
       options.summary.textContent = `${accumulated.length} 件表示中。追加の履歴を読み込み中...`;
+    }
+
+    const cancelFocus = (): void => {
+      restoreFocus = false;
+    };
+    const onKey = (event: KeyboardEvent): void => {
+      if (event.key === "Tab" || event.key === "Escape") cancelFocus();
+    };
+    const cleanupFocus = (): void => {
+      ownerDocument.removeEventListener("focusin", cancelFocus, true);
+      ownerDocument.removeEventListener("pointerdown", cancelFocus, true);
+      ownerDocument.removeEventListener("keydown", onKey, true);
+      ownerWindow?.removeEventListener("blur", cancelFocus);
+      ownerWindow?.removeEventListener("pagehide", cancelFocus);
+      if (stopFocusTracking === cleanupFocus) stopFocusTracking = undefined;
+    };
+    if (restoreFocus) {
+      ownerDocument.addEventListener("focusin", cancelFocus, true);
+      ownerDocument.addEventListener("pointerdown", cancelFocus, true);
+      ownerDocument.addEventListener("keydown", onKey, true);
+      ownerWindow?.addEventListener("blur", cancelFocus);
+      ownerWindow?.addEventListener("pagehide", cancelFocus);
+      stopFocusTracking = cleanupFocus;
     }
 
     const provider = options.providerFilter.value;
@@ -99,6 +131,7 @@ export function createLoginHistoryLoader<T>(
       options.loadMoreWrap.style.display = "none";
       options.summary.textContent = accumulated.length > 0 ? `${accumulated.length} 件表示中` : "";
     } finally {
+      cleanupFocus();
       if (id === requestId) {
         pending = false;
         options.loading.style.display = "none";
@@ -106,16 +139,18 @@ export function createLoginHistoryLoader<T>(
         options.retryButton.disabled = failedReset === undefined;
         options.loadMoreButton.disabled = false;
         options.loadMoreButton.textContent = "もっと読み込む";
-        // Don't steal focus if the user moved to the filter or another link while waiting.
+        // Do not restore focus after the user deliberately moved on, even if
+        // the active element is body again when the response completes.
         if (
           restoreFocus &&
-          [options.retryButton, options.loadMoreButton, document.body].includes(
-            document.activeElement as HTMLElement,
+          [options.retryButton, options.loadMoreButton, ownerDocument.body].includes(
+            ownerDocument.activeElement as HTMLElement,
           )
         ) {
           // Re-enable before restoring focus; disabled buttons cannot receive it.
           if (failedReset !== undefined) options.retryButton.focus();
           else if (isRetry || !hasMore) options.summary.focus();
+          else options.loadMoreButton.focus();
         }
       }
     }
