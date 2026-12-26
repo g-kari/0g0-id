@@ -218,7 +218,6 @@ async function main() {
         },
       );
 
-
       for (const outcome of ["success", "failure"]) {
         let finishResponse;
         const responseGate = new Promise((resolve) => {
@@ -263,7 +262,10 @@ async function main() {
               "BODY",
               "A delayed retry must not restore focus after deliberate pointer departure.",
             );
-            assert.deepEqual(calls.map((call) => call.offset), [0, 0]);
+            assert.deepEqual(
+              calls.map((call) => call.offset),
+              [0, 0],
+            );
           },
         );
       }
@@ -295,7 +297,10 @@ async function main() {
           await page.keyboard.press("Space");
           await expect(page.locator("#history-summary")).toContainText("すべての履歴");
           await expect(page.locator("#history-summary")).toBeFocused();
-          assert.deepEqual(calls.map((call) => call.offset), [0, 50, 100]);
+          assert.deepEqual(
+            calls.map((call) => call.offset),
+            [0, 50, 100],
+          );
         },
       );
 
