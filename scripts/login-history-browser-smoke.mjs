@@ -218,6 +218,87 @@ async function main() {
         },
       );
 
+
+      for (const outcome of ["success", "failure"]) {
+        let finishResponse;
+        const responseGate = new Promise((resolve) => {
+          finishResponse = resolve;
+        });
+        await scenario(
+          `Intentional pointer departure during delayed retry (${outcome}) preserves focus`,
+          viewport,
+          async (route, n) => {
+            if (n === 2) await responseGate;
+            if (n === 1 || outcome === "failure") {
+              await route.fulfill({
+                status: 503,
+                json: { error: { message: "Synthetic retry failure" } },
+              });
+            } else {
+              await route.fulfill({ json: { data: history("google", 1) } });
+            }
+          },
+          async (page, calls, origin) => {
+            await page.goto(`${origin}/login-history`);
+            const retry = page.getByRole("button", { name: "もう一度読み込む" });
+            await expect(retry).toBeEnabled();
+            await expect(page.locator("#error")).toBeVisible();
+            await retry.press("Enter");
+            await expect(page.locator("#history-results")).toHaveAttribute("aria-busy", "true");
+            await expect.poll(() => calls.length).toBe(2);
+            // Clicking non-focusable text deliberately leaves the control and
+            // may leave document.body as activeElement, just like disabling Retry.
+            await page.locator(".section-description").click();
+            assert.equal(await page.evaluate(() => document.activeElement.tagName), "BODY");
+            finishResponse();
+            await expect(page.locator("#history-results")).toHaveAttribute("aria-busy", "false");
+            if (outcome === "success") {
+              await expect(page.locator("#history-summary")).toContainText("1 件");
+            } else {
+              await expect(page.locator("#error")).toBeVisible();
+              await expect(retry).toBeEnabled();
+            }
+            assert.equal(
+              await page.evaluate(() => document.activeElement.tagName),
+              "BODY",
+              "A delayed retry must not restore focus after deliberate pointer departure.",
+            );
+            assert.deepEqual(calls.map((call) => call.offset), [0, 0]);
+          },
+        );
+      }
+
+      let finishMore;
+      const moreGate = new Promise((resolve) => {
+        finishMore = resolve;
+      });
+      await scenario(
+        "Keyboard pagination keeps More focused while another page remains",
+        viewport,
+        async (route, n) => {
+          if (n === 2) await moreGate;
+          await route.fulfill({
+            json: { data: n === 1 ? history("google") : n === 2 ? history("github") : [] },
+          });
+        },
+        async (page, calls, origin) => {
+          await page.goto(`${origin}/login-history`);
+          const more = page.getByRole("button", { name: "もっと読み込む" });
+          await expect(page.locator("#history-summary")).toContainText("50 件");
+          await more.press("Enter");
+          await expect(page.locator("#history-results")).toHaveAttribute("aria-busy", "true");
+          await expect.poll(() => calls.length).toBe(2);
+          finishMore();
+          await expect(page.locator("#history-summary")).toContainText("100 件");
+          await expect(more).toBeEnabled();
+          await expect(more).toBeFocused();
+          await page.keyboard.press("Space");
+          await expect(page.locator("#history-summary")).toContainText("すべての履歴");
+          await expect(page.locator("#history-summary")).toBeFocused();
+          assert.deepEqual(calls.map((call) => call.offset), [0, 50, 100]);
+        },
+      );
+
       let finishAppend;
       const appendGate = new Promise((resolve) => {
         finishAppend = resolve;
