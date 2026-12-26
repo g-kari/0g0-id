@@ -247,7 +247,7 @@ async function main() {
             await expect.poll(() => calls.length).toBe(2);
             // Clicking non-focusable text deliberately leaves the control and
             // may leave document.body as activeElement, just like disabling Retry.
-            await page.locator(".section-description").click();
+            await page.locator(".user-header-label").click();
             assert.equal(await page.evaluate(() => document.activeElement.tagName), "BODY");
             finishResponse();
             await expect(page.locator("#history-results")).toHaveAttribute("aria-busy", "false");
