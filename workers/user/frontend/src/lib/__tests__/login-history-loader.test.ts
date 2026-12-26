@@ -293,6 +293,102 @@ describe("login history recovery and latest-filter pagination", () => {
     expect(document.activeElement).toBe(retry);
   });
 
+  it.each(["success", "failure"])(
+    "does not steal body focus after a deliberate pointer departure on retry %s",
+    async (outcome) => {
+      load.mockRejectedValueOnce(new Error("offline"));
+      await start();
+      const response = deferred();
+      load.mockReturnValueOnce(response.promise);
+      retry.focus();
+      retry.click();
+      document.body.dispatchEvent(new Event("pointerdown", { bubbles: true }));
+      expect(document.activeElement).toBe(document.body);
+      if (outcome === "success") response.resolve(events("recovered", 1));
+      else response.reject(new Error("offline again"));
+      await vi.waitFor(() => expect(results.getAttribute("aria-busy")).toBe("false"));
+      expect(document.activeElement).toBe(document.body);
+      expect(retry.disabled).toBe(outcome === "success");
+    },
+  );
+
+  it.each(["Tab", "Escape"])("does not restore focus after %s during retry", async (key) => {
+    load.mockRejectedValueOnce(new Error("offline"));
+    await start();
+    const response = deferred();
+    load.mockReturnValueOnce(response.promise);
+    retry.focus();
+    retry.click();
+    document.body.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true }));
+    response.resolve(events("recovered", 1));
+    await vi.waitFor(() => expect(results.getAttribute("aria-busy")).toBe("false"));
+    expect(document.activeElement).toBe(document.body);
+  });
+
+  it.each(["blur", "pagehide"])("does not restore focus after window %s", async (event) => {
+    load.mockRejectedValueOnce(new Error("offline"));
+    await start();
+    const response = deferred();
+    load.mockReturnValueOnce(response.promise);
+    retry.focus();
+    retry.click();
+    window.dispatchEvent(new Event(event));
+    response.resolve(events("recovered", 1));
+    await vi.waitFor(() => expect(results.getAttribute("aria-busy")).toBe("false"));
+    expect(document.activeElement).toBe(document.body);
+  });
+
+  it("keeps a focused load-more control available for the next full page", async () => {
+    await start();
+    const response = deferred();
+    load.mockReturnValueOnce(response.promise);
+    more.focus();
+    more.click();
+    response.resolve(events("next"));
+    await vi.waitFor(() => expect(results.getAttribute("aria-busy")).toBe("false"));
+    expect(more.disabled).toBe(false);
+    expect(document.activeElement).toBe(more);
+    expect(summary.textContent).toContain("100 件");
+  });
+
+  it("cancels focused pagination restoration after a deliberate pointer departure", async () => {
+    await start();
+    const response = deferred();
+    load.mockReturnValueOnce(response.promise);
+    more.focus();
+    more.click();
+    document.body.dispatchEvent(new Event("pointerdown", { bubbles: true }));
+    response.reject(new Error("offline"));
+    await vi.waitFor(() => expect(results.getAttribute("aria-busy")).toBe("false"));
+    expect(document.activeElement).toBe(document.body);
+    expect(retry.disabled).toBe(false);
+    expect(list.textContent).toContain("all-0");
+  });
+
+  it("tracks the new retry independently when a previous retry is superseded", async () => {
+    load.mockRejectedValueOnce(new Error("offline"));
+    await start();
+    const stale = deferred();
+    load
+      .mockReturnValueOnce(stale.promise)
+      .mockRejectedValueOnce(new Error("new provider failure"));
+    retry.focus();
+    retry.click();
+    filter("github");
+    await vi.waitFor(() => expect(retry.disabled).toBe(false));
+    const current = deferred();
+    load.mockReturnValueOnce(current.promise);
+    retry.focus();
+    retry.click();
+    stale.resolve(events("stale", 1));
+    await Promise.resolve();
+    document.body.dispatchEvent(new Event("pointerdown", { bubbles: true }));
+    current.resolve(events("github", 1));
+    await vi.waitFor(() => expect(results.getAttribute("aria-busy")).toBe("false"));
+    expect(document.activeElement).toBe(document.body);
+    expect(list.textContent).toBe("github-0");
+  });
+
   it("preserves the last committed offset and rows when rendering a page fails", async () => {
     await start();
     const original = list.textContent;
