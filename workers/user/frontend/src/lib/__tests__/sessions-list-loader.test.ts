@@ -154,4 +154,52 @@ describe("session list read recovery markup", () => {
     expect(read).toHaveBeenCalledTimes(2);
     expect(app.get("list").textContent).toBe("New");
   });
+  it.each([
+    ["bff-", true, false],
+    ["bff-", false, false],
+    ["bff-", true, true],
+    ["bff-", false, true],
+    ["", true, false],
+    ["", false, false],
+    ["", true, true],
+    ["", false, true],
+  ] as const)(
+    "restores focus from the final queued %s read (success=%s, moved=%s)",
+    async (prefix, success, moved) => {
+      let resolveFirst!: (items: readonly string[]) => void;
+      let resolveFinal!: (items: readonly string[]) => void;
+      let rejectFinal!: (error: Error) => void;
+      const first = new Promise<readonly string[]>((resolve) => {
+        resolveFirst = resolve;
+      });
+      const final = new Promise<readonly string[]>((resolve, reject) => {
+        resolveFinal = resolve;
+        rejectFinal = reject;
+      });
+      const read = vi
+        .fn<() => Promise<readonly string[]>>()
+        .mockRejectedValueOnce(new Error("offline"))
+        .mockReturnValueOnce(first)
+        .mockReturnValueOnce(final);
+      const list = setup(prefix, read);
+      await list.run();
+      list.retry.focus();
+      list.retry.click();
+      const queued = list.run();
+      resolveFirst(["Intermediate"]);
+      await vi.waitFor(() => expect(read).toHaveBeenCalledTimes(3));
+      const outside = document.createElement("button");
+      document.body.append(outside);
+      if (moved) outside.focus();
+      if (success) resolveFinal(["Final"]);
+      else rejectFinal(new Error("offline again"));
+      await queued;
+      expect(list.get("error").style.display).toBe(success ? "none" : "");
+      expect(list.get("list").style.display).toBe(success ? "" : "none");
+      if (success) expect(list.get("list").textContent).toBe("Final");
+      expect(document.activeElement).toBe(
+        moved ? outside : success ? list.get("sessions-heading") : list.retry,
+      );
+    },
+  );
 });

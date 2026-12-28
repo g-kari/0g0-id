@@ -18,26 +18,7 @@ export function createSessionListLoader<T>(options: SessionListOptions<T>): () =
   let refreshRequested = false;
   const doc = options.retry.ownerDocument;
 
-  async function readOne(isRetry: boolean): Promise<void> {
-    const ownedFocus = isRetry && doc.activeElement === options.retry;
-    let moved = false;
-    const markMoved = (): void => {
-      moved = true;
-    };
-    const recordInteraction = (event: Event): void => {
-      if (event.target !== options.retry) markMoved();
-    };
-    const recordKey = (event: KeyboardEvent): void => {
-      if (event.key === "Tab" || event.key === "Escape") markMoved();
-    };
-    if (ownedFocus) {
-      doc.addEventListener("focusin", recordInteraction);
-      doc.addEventListener("pointerdown", recordInteraction, true);
-      doc.addEventListener("keydown", recordKey, true);
-      doc.defaultView?.addEventListener("blur", markMoved);
-      doc.defaultView?.addEventListener("pagehide", markMoved);
-    }
-
+  async function readOne(isRetry: boolean): Promise<boolean> {
     options.retry.disabled = true;
     options.loading.style.display = "";
     options.error.style.display = isRetry ? "" : "none";
@@ -62,17 +43,10 @@ export function createSessionListLoader<T>(options: SessionListOptions<T>): () =
       options.errorMessage.textContent = options.failureMessage;
       options.error.style.display = "";
     } finally {
-      doc.removeEventListener("focusin", recordInteraction);
-      doc.removeEventListener("pointerdown", recordInteraction, true);
-      doc.removeEventListener("keydown", recordKey, true);
-      doc.defaultView?.removeEventListener("blur", markMoved);
-      doc.defaultView?.removeEventListener("pagehide", markMoved);
       options.loading.style.display = "none";
       options.retry.disabled = false;
-      if (ownedFocus && !moved && !refreshRequested) {
-        (succeeded ? options.heading : options.retry).focus();
-      }
     }
+    return succeeded;
   }
 
   function start(isRetry: boolean): Promise<void> {
@@ -82,15 +56,43 @@ export function createSessionListLoader<T>(options: SessionListOptions<T>): () =
       if (!isRetry) refreshRequested = true;
       return active;
     }
+    const ownedFocus = isRetry && doc.activeElement === options.retry;
+    let moved = false;
+    const markMoved = (): void => {
+      moved = true;
+    };
+    const recordInteraction = (event: Event): void => {
+      if (event.target !== options.retry) markMoved();
+    };
+    const recordKey = (event: KeyboardEvent): void => {
+      if (event.key === "Tab" || event.key === "Escape") markMoved();
+    };
+    if (ownedFocus) {
+      doc.addEventListener("focusin", recordInteraction);
+      doc.addEventListener("pointerdown", recordInteraction, true);
+      doc.addEventListener("keydown", recordKey, true);
+      doc.defaultView?.addEventListener("blur", markMoved);
+      doc.defaultView?.addEventListener("pagehide", markMoved);
+    }
+
     active = (async () => {
+      let succeeded = false;
       try {
-        await readOne(isRetry);
+        succeeded = await readOne(isRetry);
         while (refreshRequested) {
           refreshRequested = false;
-          await readOne(false);
+          succeeded = await readOne(false);
         }
       } finally {
+        doc.removeEventListener("focusin", recordInteraction);
+        doc.removeEventListener("pointerdown", recordInteraction, true);
+        doc.removeEventListener("keydown", recordKey, true);
+        doc.defaultView?.removeEventListener("blur", markMoved);
+        doc.defaultView?.removeEventListener("pagehide", markMoved);
         active = undefined;
+        if (ownedFocus && !moved) {
+          (succeeded ? options.heading : options.retry).focus();
+        }
       }
     })();
     return active;
