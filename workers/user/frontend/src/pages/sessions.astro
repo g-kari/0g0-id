@@ -8,17 +8,17 @@ import Icon from '../components/Icon.astro';
     <div class="user-section-title"><h2>ログイン中のデバイス</h2></div>
     <p class="section-description section-intro">現在アクティブなセッションの一覧です。身に覚えのないセッションは無効化してください。</p>
     <div class="settings-card session-settings">
-      <div class="form-card-title"><span class="form-card-icon"><Icon name="monitor" /></span><h3>このブラウザのセッション</h3></div>
+      <div class="form-card-title"><span class="form-card-icon"><Icon name="monitor" /></span><h3 id="bff-sessions-heading" tabindex="-1">このブラウザのセッション</h3></div>
       <p class="section-description">ログイン済みブラウザごとの Cookie セッション。TPM バインド済み（DBSC）のセッションはハードウェア鍵でセッションハイジャック耐性があります。</p>
-      <div id="bff-loading" class="loading-row" style="color: var(--color-muted)"><span class="spinner"></span><span>読み込み中...</span></div>
-      <div id="bff-error" class="alert alert-error" style="display:none"></div>
+      <div id="bff-loading" role="status" class="loading-row" style="color: var(--color-muted)"><span class="spinner" aria-hidden="true"></span><span>読み込み中...</span></div>
+      <div id="bff-error" class="alert alert-error" style="display:none"><p id="bff-error-message" role="alert"></p><button id="bff-sessions-retry-btn" type="button" class="btn btn-ghost">もう一度読み込む</button></div>
       <div id="bff-empty" class="empty-state" style="color: var(--color-muted); display:none">アクティブなブラウザセッションはありません</div>
       <div id="bff-list" class="account-list" style="display:none"></div>
       <div class="form-divider"></div>
-      <div class="form-card-title"><span class="form-card-icon"><Icon name="link" /></span><h3>連携アプリケーション</h3></div>
+      <div class="form-card-title"><span class="form-card-icon"><Icon name="link" /></span><h3 id="sessions-heading" tabindex="-1">連携アプリケーション</h3></div>
       <p class="section-description">0g0 ID を経由してログインしているサービスおよび IdP セッションの一覧です。</p>
-      <div id="loading" class="loading-row" style="color: var(--color-muted)"><span class="spinner"></span><span>読み込み中...</span></div>
-      <div id="error" class="alert alert-error" style="display:none"></div>
+      <div id="loading" role="status" class="loading-row" style="color: var(--color-muted)"><span class="spinner" aria-hidden="true"></span><span>読み込み中...</span></div>
+      <div id="error" class="alert alert-error" style="display:none"><p id="error-message" role="alert"></p><button id="sessions-retry-btn" type="button" class="btn btn-ghost">もう一度読み込む</button></div>
       <div id="empty" class="empty-state" style="color: var(--color-muted); display:none">アクティブなセッションはありません</div>
       <div id="list" class="account-list" style="display:none"></div>
       <div id="actions" class="list-footer" style="display:none"><button id="revoke-all-btn" class="btn btn-danger-quiet">すべてのセッションを無効化</button></div>
@@ -31,6 +31,7 @@ import Icon from '../components/Icon.astro';
   import { showToast } from '../lib/toast';
   import { escapeHtml, formatUnixSec } from '../lib/helpers';
   import { renderLinkedSessionRows } from '../lib/safe-markup';
+  import { createSessionListLoader } from '../lib/sessions-list-loader';
   import type { ActiveSession, ActiveBffSessionSummary } from '@0g0-id/api-types';
 
   const loadingEl = document.getElementById('loading')!;
@@ -45,19 +46,14 @@ import Icon from '../components/Icon.astro';
   const bffEmptyEl = document.getElementById('bff-empty')!;
   const bffListEl = document.getElementById('bff-list')!;
 
-  async function loadBffSessions(): Promise<void> {
-    bffLoadingEl.style.display = '';
-    bffErrorEl.style.display = 'none';
-    bffEmptyEl.style.display = 'none';
-    bffListEl.style.display = 'none';
-
-    try {
-      const sessions = await apiFetch<ActiveBffSessionSummary[]>('/api/me/bff-sessions');
-      bffLoadingEl.style.display = 'none';
-    if (sessions.length === 0) {
-      bffEmptyEl.style.display = '';
-      return;
-    }
+  const loadBffSessions = createSessionListLoader<ActiveBffSessionSummary>({
+    loading: bffLoadingEl, error: bffErrorEl, empty: bffEmptyEl, list: bffListEl,
+    errorMessage: document.getElementById('bff-error-message')!,
+    retry: document.getElementById('bff-sessions-retry-btn') as HTMLButtonElement,
+    heading: document.getElementById('bff-sessions-heading')!,
+    read: () => apiFetch<ActiveBffSessionSummary[]>('/api/me/bff-sessions'),
+    failureMessage: 'ブラウザセッション一覧の取得に失敗しました',
+    render: (sessions) => {
     bffListEl.innerHTML = sessions.map((s) => {
       const boundBadge = s.has_device_key
         ? `<span class="badge badge-success text-xs ml-2" title="${s.device_bound_at ? 'バインド日時: ' + escapeHtml(formatUnixSec(s.device_bound_at)) : ''}" style="background: var(--color-accent); color: #fff; padding: 2px 6px; border-radius: 4px">
@@ -92,13 +88,8 @@ import Icon from '../components/Icon.astro';
         </div>
       `;
     }).join('');
-    bffListEl.style.display = '';
-    } catch {
-      bffLoadingEl.style.display = 'none';
-      bffErrorEl.textContent = 'ブラウザセッション一覧の取得に失敗しました';
-      bffErrorEl.style.display = '';
-    }
-  }
+    },
+  });
 
   const BFF_REVOKE_CONFIRM =
     'このブラウザセッションを失効させます。現在使用中のセッションの場合、自動的にログアウトされます。refresh_token は別途「連携アプリケーション」セクションから失効する必要があります。よろしいですか？';
@@ -126,29 +117,15 @@ import Icon from '../components/Icon.astro';
     }
   });
 
-  async function loadSessions(): Promise<void> {
-    loadingEl.style.display = '';
-    errorEl.style.display = 'none';
-    emptyEl.style.display = 'none';
-    listEl.style.display = 'none';
-    actionsEl.style.display = 'none';
-
-    try {
-      const sessions = await apiFetch<ActiveSession[]>('/api/me/sessions');
-      loadingEl.style.display = 'none';
-    if (sessions.length === 0) {
-      emptyEl.style.display = '';
-      return;
-    }
-    listEl.innerHTML = renderLinkedSessionRows(sessions);
-    listEl.style.display = '';
-    actionsEl.style.display = '';
-    } catch {
-      loadingEl.style.display = 'none';
-      errorEl.textContent = 'セッション一覧の取得に失敗しました';
-      errorEl.style.display = '';
-    }
-  }
+  const loadSessions = createSessionListLoader<ActiveSession>({
+    loading: loadingEl, error: errorEl, empty: emptyEl, list: listEl, actions: actionsEl,
+    errorMessage: document.getElementById('error-message')!,
+    retry: document.getElementById('sessions-retry-btn') as HTMLButtonElement,
+    heading: document.getElementById('sessions-heading')!,
+    read: () => apiFetch<ActiveSession[]>('/api/me/sessions'),
+    failureMessage: 'セッション一覧の取得に失敗しました',
+    render: (sessions) => { listEl.innerHTML = renderLinkedSessionRows(sessions); },
+  });
 
   listEl.addEventListener('click', async (e) => {
     const btn = (e.target as HTMLElement).closest('[data-revoke]') as HTMLElement | null;
